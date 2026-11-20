@@ -1,19 +1,25 @@
-# :earth_americas: GDP dashboard template
+# 🧩 칠교 탐험
 
-A simple Streamlit app showing the GDP of different countries in the world.
+일곱 개의 칠교 조각을 움직이고 돌려서 그림을 완성하는 Streamlit 웹 앱입니다.
+집, 물고기, 배, 로켓 그림에 도전해 보세요.
 
-[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://gdp-dashboard-template.streamlit.app/)
+## 실행 방법
 
-### How to run it on your own machine
+1. 필요한 패키지를 설치합니다.
 
-1. Install the requirements
-
+   ```bash
+   python -m pip install -r requirements.txt
    ```
-   $ pip install -r requirements.txt
+
+2. 앱을 실행합니다.
+
+   ```bash
+   python -m streamlit run streamlit_app.py
    ```
 
-2. Run the app
+## 조작 방법
 
-   ```
-   $ streamlit run streamlit_app.py
-   ```
+- 조각을 마우스나 터치로 드래그해 옮깁니다.
+- 조각을 선택한 후 **회전** 또는 **뒤집기**를 누릅니다.
+- 키보드의 `R` 키로 회전, `F` 키로 뒤집고 방향키로 조금씩 움직입니다.
+- **다시 시작**을 눌러 조각을 원래 위치에 놓습니다.
