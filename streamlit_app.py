@@ -13,7 +13,7 @@ st.markdown(
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap');
       html, body, [class*="css"] { font-family: 'Jua', sans-serif; }
-      .stApp { background: linear-gradient(135deg, #fff7f5, #f5f4ff 55%, #f3fbf7); }
+      .stApp { background: linear-gradient(135deg, #fff9ef, #fff4d4 55%, #fffbed); }
       [data-testid="stHeader"], [data-testid="stToolbar"] { display: none; }
       .block-container { max-width: 1180px; padding-top: 2rem; padding-bottom: 1rem; }
       h1 { font-family: 'Jua', sans-serif; letter-spacing: -1px; color: #665370; }
@@ -46,21 +46,24 @@ game_html = r"""
   button:focus-visible, select:focus-visible { outline: 3px solid #c8b4e588; outline-offset: 2px; }
   button.primary { color: #fff; background: #78ad9d; border-color: #78ad9d; }
   button.primary:hover { background: #659987; }
+  button.answer-button { color: #77613a; background: #fff4d4; border-color: #efdfa9; }
+  button.answer-button:hover { background: #ffefc2; }
   button:disabled { opacity: .42; cursor: default; }
   .choice.active { color: #644f58; background: #f8d5c6; border-color: #f2c4b2; }
-  .board-wrap { position: relative; overflow: hidden; border-radius: 22px; background: #f7f4ff; }
+  .board-wrap { position: relative; overflow: hidden; border-radius: 22px; background: #fff9e9; }
   svg { display: block; width: 100%; height: auto; touch-action: none; user-select: none; }
   .board-grid { fill: url(#grid); }
   .target { fill: #dcd3eb; fill-opacity: .58; stroke: #a998bb; stroke-width: 2.5; stroke-dasharray: 8 7; stroke-linejoin: round; }
   .target-label { fill: #8a857a; font-size: 15px; font-weight: 700; letter-spacing: 1px; }
   .piece { cursor: grab; stroke: #ffffffd9; stroke-width: 3; stroke-linejoin: round; filter: drop-shadow(0 3px 2px #685a701a); }
+  .answer-preview .piece { transition: transform 650ms cubic-bezier(.2,.8,.2,1); }
   .piece:active { cursor: grabbing; }
   .piece.selected { stroke: #715e7e; stroke-width: 4; filter: drop-shadow(0 4px 4px #685a7033); }
   .piece-name { fill: #514957; font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   .zone-label { fill: #9a8da2; font-size: 13px; font-weight: 700; letter-spacing: 1.5px; }
   .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 3px 0; color: #817687; font-size: 13px; }
   .status strong { color: #659987; }
-  .hint { margin-top: 13px; padding: 13px 16px; border-radius: 18px; color: #6d6272; background: #f8f3fb; font-size: 13px; line-height: 1.7; }
+  .hint { margin-top: 13px; padding: 13px 16px; border-radius: 18px; color: #6d6272; background: #fff7df; font-size: 13px; line-height: 1.7; }
   kbd { display: inline-block; padding: 1px 7px; border: 1px solid #e8ddeb; border-radius: 8px; color: #665a70; background: #fff; font: inherit; font-size: 11px; }
   @media (max-width: 620px) {
     .game { padding: 12px; border-radius: 20px; }
@@ -84,6 +87,7 @@ game_html = r"""
     <div class="actions">
       <button id="rotate" title="선택한 조각을 45도 회전 (R)">↻ 회전</button>
       <button id="flip" title="선택한 조각 뒤집기 (F)">⇄ 뒤집기</button>
+      <button id="answer" class="answer-button" aria-pressed="false">✨ 정답 보기</button>
       <button id="reset" class="primary">다시 시작</button>
     </div>
   </div>
@@ -91,7 +95,7 @@ game_html = r"""
     <svg id="board" viewBox="0 0 1000 570" role="application" aria-label="칠교놀이 보드. 조각을 드래그해서 옮겨보세요.">
       <defs>
         <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="1" fill="#e2dced"/>
+          <circle cx="1" cy="1" r="1" fill="#eadfbd"/>
         </pattern>
       </defs>
       <rect width="1000" height="570" class="board-grid"/>
@@ -108,7 +112,7 @@ game_html = r"""
   <div class="hint">
     <strong>놀이 방법</strong> 조각을 드래그해 도형 안에 놓아보세요. 선택한 조각은 <kbd>회전</kbd> 버튼이나
     <kbd>R</kbd> 키로 돌리고, <kbd>뒤집기</kbd> 버튼이나 <kbd>F</kbd> 키로 뒤집을 수 있어요.
-    조각이 잘 안 보이면 눌러서 선택해 주세요.
+    <kbd>정답 보기</kbd>를 누르면 한 가지 예시 배치를 볼 수 있어요.
   </div>
 </main>
 <script>
@@ -120,6 +124,7 @@ game_html = r"""
   const usedCount = document.getElementById('used-count');
   const rotateButton = document.getElementById('rotate');
   const flipButton = document.getElementById('flip');
+  const answerButton = document.getElementById('answer');
   const puzzles = {
     triangle: { name: '삼각형', path: 'M 255 145 L 405 405 L 105 405 Z' },
     square: { name: '정사각형', path: 'M 125 155 L 385 155 L 385 415 L 125 415 Z' },
@@ -139,10 +144,19 @@ game_html = r"""
     [555, 112], [715, 126], [570, 285], [720, 287],
     [565, 418], [700, 410], [825, 285]
   ];
+  const answerLayouts = {
+    triangle: [[170, 170, 0], [250, 170, 90], [150, 275, 0], [243, 275, 0], [290, 275, 90], [205, 345, 0], [145, 345, 0]],
+    square: [[135, 155, 0], [267, 155, 90], [135, 287, 0], [228, 287, 0], [294, 287, 90], [228, 353, 0], [135, 353, 0]],
+    diamond: [[150, 175, 45], [255, 175, 135], [145, 280, 45], [238, 280, 0], [284, 280, 90], [205, 346, 0], [145, 346, 45]],
+    hexagon: [[135, 175, 0], [267, 175, 90], [135, 285, 0], [228, 285, 0], [294, 285, 90], [228, 351, 0], [135, 351, 0]]
+  };
   let selected = null;
   let activePuzzle = 'triangle';
   let drag = null;
   let pieces = [];
+  let answerShown = false;
+  let answerSnapshot = null;
+  let answerTransitionTimer = null;
 
   function createPieces() {
     piecesLayer.replaceChildren();
@@ -166,6 +180,7 @@ game_html = r"""
       const piece = { ...shape, group, x: startPositions[index][0], y: startPositions[index][1], rotation: 0, flipped: false, index };
       group.addEventListener('pointerdown', event => beginDrag(event, piece));
       group.addEventListener('keydown', event => {
+        if (answerShown) return;
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectPiece(piece); }
       });
       piecesLayer.appendChild(group);
@@ -181,6 +196,7 @@ game_html = r"""
   }
 
   function selectPiece(piece) {
+    if (answerShown && piece) return;
     if (selected) selected.group.classList.remove('selected');
     selected = piece;
     if (selected) selected.group.classList.add('selected');
@@ -197,7 +213,7 @@ game_html = r"""
   }
 
   function beginDrag(event, piece) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || answerShown) return;
     event.preventDefault();
     selectPiece(piece);
     piecesLayer.appendChild(piece.group);
@@ -217,9 +233,44 @@ game_html = r"""
 
   function endDrag() { drag = null; }
   function updateStatus() {
-    selectionLabel.textContent = selected ? `${selected.name} 조각을 선택했어요 · ${selected.rotation}°` : '조각을 눌러 선택한 뒤 드래그해 보세요.';
+    selectionLabel.textContent = answerShown
+      ? `${puzzles[activePuzzle].name} 정답 예시를 보여주고 있어요.`
+      : selected ? `${selected.name} 조각을 선택했어요 · ${selected.rotation}°` : '조각을 눌러 선택한 뒤 드래그해 보세요.';
     const count = pieces.filter(piece => piece.x < 490).length;
     usedCount.textContent = String(count);
+  }
+
+  function setAnswerShown(isShown) {
+    answerShown = isShown;
+    answerButton.textContent = isShown ? '예시 닫기' : '✨ 정답 보기';
+    answerButton.setAttribute('aria-pressed', String(isShown));
+  }
+
+  function hideAnswer() {
+    if (!answerShown || !answerSnapshot) return;
+    setAnswerShown(false);
+    pieces.forEach((piece, index) => {
+      Object.assign(piece, answerSnapshot[index]);
+      renderPiece(piece);
+    });
+    answerSnapshot = null;
+    clearTimeout(answerTransitionTimer);
+    answerTransitionTimer = setTimeout(() => svg.classList.remove('answer-preview'), 1200);
+    updateStatus();
+  }
+
+  function showAnswer() {
+    answerSnapshot = pieces.map(({ x, y, rotation, flipped }) => ({ x, y, rotation, flipped }));
+    setAnswerShown(true);
+    selectPiece(null);
+    clearTimeout(answerTransitionTimer);
+    svg.classList.add('answer-preview');
+    svg.getBoundingClientRect();
+    answerLayouts[activePuzzle].forEach(([x, y, rotation], index) => {
+      Object.assign(pieces[index], { x, y, rotation, flipped: false });
+      renderPiece(pieces[index]);
+    });
+    updateStatus();
   }
 
   function drawTarget() {
@@ -231,7 +282,11 @@ game_html = r"""
   }
 
   function reset() {
-    activePuzzle = document.querySelector('.choice.active')?.dataset.puzzle || 'house';
+    setAnswerShown(false);
+    answerSnapshot = null;
+    clearTimeout(answerTransitionTimer);
+    svg.classList.remove('answer-preview');
+    activePuzzle = document.querySelector('.choice.active')?.dataset.puzzle || 'triangle';
     drawTarget();
     createPieces();
   }
@@ -247,8 +302,13 @@ game_html = r"""
     selected.flipped = !selected.flipped;
     renderPiece(selected);
   });
+  answerButton.addEventListener('click', () => {
+    if (answerShown) hideAnswer();
+    else showAnswer();
+  });
   document.getElementById('reset').addEventListener('click', reset);
   document.querySelectorAll('.choice').forEach(button => button.addEventListener('click', () => {
+    hideAnswer();
     document.querySelectorAll('.choice').forEach(choice => {
       choice.classList.remove('active');
       choice.setAttribute('aria-pressed', 'false');
